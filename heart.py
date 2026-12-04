@@ -1,11 +1,12 @@
 import math
+import os
+import random
 import re
+import subprocess
 import time
 import turtle
-import random
-import subprocess
-import os
 import sys
+
 
 def _resolve_audio_path(sound_file: str) -> str:
     """Resolves an audio file path across PyInstaller bundle, cwd, and script dir."""
@@ -24,11 +25,11 @@ def _resolve_audio_path(sound_file: str) -> str:
     return candidate if os.path.exists(candidate) else ""
 
 
-def play_birthday_song(sound_file: str = "happy_birthday.mp3") -> None:
-    """Starts the birthday song when the heart phase begins; safe fallback if missing."""
+def _play_audio_file(sound_file: str, label: str = "Audio") -> None:
+    """Plays a local sound file non-blockingly via pygame with CLI fallbacks."""
     resolved = _resolve_audio_path(sound_file)
     if not resolved:
-        print(f"[Audio] Birthday song not found: {sound_file}")
+        print(f"[{label}] File not found: {sound_file}")
         return
 
     try:
@@ -41,11 +42,12 @@ def play_birthday_song(sound_file: str = "happy_birthday.mp3") -> None:
         pygame.mixer.music.load(resolved)
         pygame.mixer.music.play()
         return
-    except Exception as e:
-        print(f"[Audio] pygame fallback error: {e}")
+    except Exception as exc:
+        print(f"[{label}] pygame playback error: {exc}")
 
     for cmd in (
         ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", resolved],
+        ["mpv", "--no-video", "--really-quiet", resolved],
         ["paplay", resolved],
         ["aplay", resolved],
     ):
@@ -59,10 +61,22 @@ def play_birthday_song(sound_file: str = "happy_birthday.mp3") -> None:
         except FileNotFoundError:
             continue
 
+
+def play_firework_sound(
+    sound_file: str = "dragon-studio-fireworks-07-419025-o5mpgkof_vQtgpipB.mp3",
+) -> None:
+    """Starts the fireworks soundtrack."""
+    _play_audio_file(sound_file, label="FireworksAudio")
+
+
+def play_birthday_song(sound_file: str = "happy_birthday.mp3") -> None:
+    """Starts the birthday song when the heart phase begins."""
+    _play_audio_file(sound_file, label="BirthdayAudio")
+
+
 def _pick_script_font(screen: turtle._Screen) -> str:
-    """Picks a clean script/calligraphy/italic serif font available on the system."""
+    """Picks a script/calligraphy/italic serif font available on the system."""
     try:
-        import tkinter as tk
         import tkinter.font as tkfont
 
         available = set(tkfont.families(root=screen._root))
@@ -85,7 +99,7 @@ def _pick_script_font(screen: turtle._Screen) -> str:
 
 
 def draw_shiny_text(
-    text: str = "Happy birthday sro ",
+    text: str = "Happy birthday my sro ",
     center_x: float = 0.0,
     y_pos: float = -280.0,
     font_size: int = 28,
@@ -95,20 +109,17 @@ def draw_shiny_text(
     screen = turtle.Screen()
     font_family = _pick_script_font(screen)
 
-    # Permanent pure-red text layer (matches the heart)
     text_pen = turtle.Turtle()
     text_pen.hideturtle()
     text_pen.speed(0)
     text_pen.penup()
     text_pen.color("#FF0000")
 
-    # White highlight + typewriter cursor layer
     trail_pen = turtle.Turtle()
     trail_pen.hideturtle()
     trail_pen.speed(0)
     trail_pen.penup()
 
-    # Estimate cursor X just ahead of the growing centered text
     approx_char_w = font_size * 0.48
     total_w = len(text) * approx_char_w
 
@@ -118,7 +129,6 @@ def draw_shiny_text(
         cur_w = len(typed) * approx_char_w
         cursor_x = center_x - (total_w / 2.0) + cur_w + 4.0
 
-        # 1. Draw the typed string so far in pure red, centered under the heart
         text_pen.clear()
         text_pen.goto(center_x, y_pos)
         text_pen.write(
@@ -127,13 +137,11 @@ def draw_shiny_text(
             font=(font_family, font_size, "bold italic"),
         )
 
-        # 2. Bright white flash + vertical caret right at the active typing tip
         trail_pen.clear()
         trail_pen.goto(cursor_x, y_pos)
         trail_pen.color("#FFFFFF")
         trail_pen.write("|", align="left", font=(font_family, font_size + 4, "bold"))
 
-        # Soft white/pink halo dot near the active tip
         trail_pen.goto(cursor_x + 3.0, y_pos + font_size * 0.45)
         trail_pen.dot(10, "#FFFFFF")
         trail_pen.goto(cursor_x - 6.0, y_pos + font_size * 0.45)
@@ -142,7 +150,6 @@ def draw_shiny_text(
         screen.update()
         time.sleep(type_delay * 0.55)
 
-        # 3. Dim the trail slightly before moving to the next character
         trail_pen.clear()
         trail_pen.goto(cursor_x, y_pos)
         trail_pen.color("#FF99AA")
@@ -153,51 +160,18 @@ def draw_shiny_text(
         screen.update()
         time.sleep(type_delay * 0.45)
 
-    # Remove cursor/trail at the end so only clean red script text remains
     trail_pen.clear()
     screen.update()
 
-def play_firework_sound(sound_file: str = "fireworks.wav") -> None:
-    """Plays a local sound file non-blockingly if available; safe fallback if missing."""
-    resolved = _resolve_audio_path(sound_file)
-    if not resolved:
-        print(f"[Audio] Firework sound not found: {sound_file}")
-        return
-
-    try:
-        import pygame
-
-        if not pygame.mixer.get_init():
-            pygame.mixer.init()
-        pygame.mixer.music.load(resolved)
-        pygame.mixer.music.play()
-        return
-    except Exception as e:
-        print(f"[Audio] pygame fallback error: {e}")
-
-    for cmd in (
-        ["paplay", resolved],
-        ["aplay", resolved],
-        ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", resolved],
-    ):
-        try:
-            subprocess.Popen(
-                cmd,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            return
-        except FileNotFoundError:
-            continue
 
 def play_fireworks_intro(
     screen: turtle._Screen,
-    waves: int = 20,
+    waves: int = 5,
     simultaneous_launches: int = 4,
-    sound_file: str = "dragon-studio-fireworks-07-419025_O5mpGkOF.mp3",
+    sound_file: str = "dragon-studio-fireworks-07-419025-o5mpgkof_vQtgpipB.mp3",
     birthday_song: str = "happy_birthday.mp3",
 ) -> None:
-    """Launches multiple fireworks with a slightly slower pace to match audio."""
+    """Launches multiple waves of fireworks before transitioning to the birthday song."""
     fx_pen = turtle.Turtle()
     fx_pen.hideturtle()
     fx_pen.speed(0)
@@ -210,13 +184,16 @@ def play_fireworks_intro(
         ["#52B788", "#74C69D", "#FFD166", "#FFFFFF"],
     ]
 
-    # Start the soundtrack once at the beginning of the intro
     play_firework_sound(sound_file)
 
-    for wave in range(waves):
+    for _ in range(waves):
         rockets = []
         for i in range(simultaneous_launches):
-            start_x = -320 + (640 / max(1, simultaneous_launches - 1)) * i + random.randint(-20, 20)
+            start_x = (
+                -320
+                + (640 / max(1, simultaneous_launches - 1)) * i
+                + random.randint(-20, 20)
+            )
             burst_y = random.randint(80, 240)
             palette = vibrant_palettes[i % len(vibrant_palettes)]
             rockets.append({
@@ -225,7 +202,6 @@ def play_fireworks_intro(
                 "palette": palette,
             })
 
-        # 1. Rise phase (slower climb)
         rise_steps = 18
         for step in range(1, rise_steps + 1):
             fx_pen.clear()
@@ -236,9 +212,8 @@ def play_fireworks_intro(
                 fx_pen.goto(r["x"], cur_y - 12)
                 fx_pen.dot(4, "#FFD166")
             screen.update()
-            time.sleep(0.065)  # increase this to slow the rocket rise
+            time.sleep(0.065)
 
-        # 2. Build sparks
         all_sparks = []
         for r in rockets:
             sparks_per_burst = 42
@@ -254,7 +229,6 @@ def play_fireworks_intro(
                     "color": color,
                 })
 
-        # 3. Burst explosion phase (slower expansion/fade)
         total_frames = 12
         for frame in range(1, total_frames + 1):
             fx_pen.clear()
@@ -273,9 +247,8 @@ def play_fireworks_intro(
                     fx_pen.dot(dot_size - 3, "#FFFFFF")
 
             screen.update()
-            time.sleep(0.03)  # increase this to slow the spark burst
+            time.sleep(0.03)
 
-        # Brief pause between waves so pops/cracks feel spaced out
         time.sleep(0.06)
 
     fx_pen.clear()
@@ -285,17 +258,6 @@ def play_fireworks_intro(
     time.sleep(0.2)
 
 
-
-
-
-
-
-
-
-
-
-screen = turtle.Screen()
-screen.bgcolor("black")
 def theta(u: float) -> float:
     return 1.0 if u >= 0.0 else 0.0
 
@@ -344,40 +306,35 @@ def eval_xy(t_val: float) -> tuple[float, float]:
 
 
 def draw_heart_red_with_white_trail(
-    scale: float = 0.05,
+    scale: float = 0.08,
     steps_per_pi: int = 240,
     delay_sec: float = 0.035,
-    update_every_n_steps: int = 5,
+    update_every_n_steps: int = 3,
     trail_points: int = 12,
     y_offset: float = 55.0,
+    firework_sound: str = "dragon-studio-fireworks-07-419025-o5mpgkof_vQtgpipB.mp3",
+    birthday_song: str = "happy_birthday.mp3",
 ) -> None:
     screen = turtle.Screen()
     screen.setup(width=950, height=950)
     screen.bgcolor("black")
-    screen.title("Parametric Heart — Pure Red & Shiny White Trail")
-    screen.tracer(0, 0)
-    screen = turtle.Screen()
-    screen.setup(width=950, height=950)
-    screen.bgcolor("black")
-    screen.title("Parametric Heart — Pure Red & Shiny White Trail")
+    screen.title("Happy birthday 160 cm")
     screen.tracer(0, 0)
 
     play_fireworks_intro(
         screen,
         waves=5,
         simultaneous_launches=4,
-        sound_file="dragon-studio-fireworks-07-419025-o5mpgkof_vQtgpipB.mp3",
-        birthday_song="happy_birthday.mp3",
+        sound_file=firework_sound,
+        birthday_song=birthday_song,
     )
 
-    # Main pure red line
     pen = turtle.Turtle()
     pen.hideturtle()
     pen.speed(0)
     pen.color("#FF0000")
     pen.pensize(3)
 
-    # Shiny white tracer right behind the active drawing tip
     white_trail = turtle.Turtle()
     white_trail.hideturtle()
     white_trail.speed(0)
@@ -423,14 +380,13 @@ def draw_heart_red_with_white_trail(
                 span = max(1, idx - start_idx)
 
                 for k in range(start_idx, idx + 1):
-                    ratio = (k - start_idx) / span  # 0.0 at tail -> 1.0 at shiny tip
+                    ratio = (k - start_idx) / span
                     x0, y0 = seg[k - 1]
                     x1, y1 = seg[k]
 
                     white_trail.penup()
                     white_trail.goto(x0, y0)
                     white_trail.pendown()
-                    # Tapers smoothly to a bright shiny white tip
                     white_trail.pensize(1.0 + 3.5 * (ratio ** 1.5))
                     white_trail.color("#FFFFFF" if ratio > 0.35 else "#FFAAAA")
                     white_trail.goto(x1, y1)
@@ -439,7 +395,6 @@ def draw_heart_red_with_white_trail(
                 if delay_sec > 0:
                     time.sleep(delay_sec)
 
-    # Remove the temporary white trail once drawing finishes so pure red remains
     white_trail.clear()
     draw_shiny_text(
         text="Happy birthday my sro ",
@@ -448,9 +403,9 @@ def draw_heart_red_with_white_trail(
         font_size=28,
         type_delay=0.065,
     )
-    
+
     turtle.done()
-    screen.update()
+
 
 if __name__ == "__main__":
-    draw_heart_red_with_white_trail(scale= .1)
+    draw_heart_red_with_white_trail(scale=0.1)
