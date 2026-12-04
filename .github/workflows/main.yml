@@ -1,0 +1,30 @@
+name: Build Windows EXE
+
+on: [workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pyinstaller pygame
+
+      - name: Build EXE
+        run: >
+          pyinstaller --onefile --noconsole
+          --add-data "dragon-studio-fireworks-07-419025-o5mpgkof_vQtgpipB.mp3;."
+          --add-data "happy_birthday.mp3;."
+          heart.py
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Happy_Birthday_App
+          path: dist/heart.exe
